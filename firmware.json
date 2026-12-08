@@ -1,11 +1,11 @@
 {
   "id": "nam",
-  "name": "NAM Loader",
+  "name": "MiniNAM",
   "version": "1.5.0",
-  "author": "OpenGP5",
-  "url": "https://github.com/OpenGP5/NAM-Loader",
+  "author": "scottvincent",
+  "url": "https://github.com/scottvincent/NAM-Loader",
   "licence": "MIT",
-  "description": "Plays NAM A2 captures at 48 kHz with a noise gate and EQ each, and any of 12 cab IRs. 30 capture slots, filled from Launchpad; 8 presets on the foot switch.",
+  "description": "MiniNAM plays NAM A2 captures at 48 kHz with capture-specific cab IRs, gate, EQ and levels. Launchpad manages 30 captures, 12 IRs and 8 presets.",
   "platform": "1.1",
   "presets": 8,
   "audio": {

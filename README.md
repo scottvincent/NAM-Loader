@@ -52,7 +52,7 @@ and **TONE** shows its levels, gate and EQ. The header outlines the current page
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Turn PARA**                    | Switch between PRESET, NAM, CAB and TONE. In a list or tone selection: move through it                                                                     |
 | **Push PARA**                    | Open the NAM, CAB or PRESET list; in a list, load the highlighted item. On TONE, select a row, then push to adjust it and push again to choose another row |
-| **Hold PARA**                    | In the presets list, save the sound into the highlighted slot. On PRESET, open the reset menu; on NAM, CAB or TONE, clear or reset that part               |
+| **Hold PARA**                    | In the presets list, save the sound into the highlighted preset. On PRESET, open Settings; on NAM, CAB or TONE, clear or reset that part                   |
 | **Foot switch**                  | Tap: the next preset                                                                                                                                       |
 | **Hold the foot switch** (0.5 s) | Bypass, with the tuner on the screen; press the foot switch or PARA to end it                                                                              |
 | **Volume knob**                  | Output level                                                                                                                                               |
@@ -63,15 +63,15 @@ The NAM list includes the built-in capture, even when no uploaded captures are a
 ### Presets
 
 A preset is a capture with its IR (or none) and its own gate, EQ and levels, so one capture can be in several
-presets with different IRs or settings. There are 8. Save one on the pedal (PRESET page, push PARA, turn to a slot,
+presets with different IRs or settings. There are 8. Save one on the pedal (PRESET page, push PARA, turn to a preset,
 hold PARA) or in Launchpad's Tones page, where you can also rename them. A tap of the foot switch loads the next saved
 preset. Changes to the loaded preset are saved automatically after two seconds without changes, or before switching presets.
 Unnamed presets appear as `Preset 1`, `Preset 2`, and so on; names set in Launchpad take precedence.
 
-Each preset slot has a badge and LED color: 1 green, 2 red, 3 yellow, 4 blue, 5 orange, 6 purple, 7 pink and 8 teal.
+Each preset has a badge and LED color: 1 green, 2 red, 3 yellow, 4 blue, 5 orange, 6 purple, 7 pink and 8 teal.
 Holding PARA on NAM removes NAM processing; holding it on CAB removes the IR; holding it on TONE resets the gate,
 EQ and levels. These changes save immediately to the loaded preset. On PRESET, the reset menu offers ↩ BACK or
-RESET PRESET, which clears the slot and its name. Empty slots are skipped by the foot switch.
+CLEAR PRESET, which clears the preset and its name. Empty presets are skipped by the foot switch.
 
 While bypassed, the pedal shows its tuner and plays your guitar dry. In Launchpad (Tones, Presets) you can mute it
 instead, to tune quietly.
