@@ -48,6 +48,8 @@ static uint8_t slot_ok[NAM_SLOTS];
 static char slot_name[NAM_SLOTS][25];
 static uint32_t in_peak;                /* largest input sample since the screen last asked */
 static int32_t ymine[A2R_BLOCK];
+static volatile uint32_t model_on = 1u;
+void nam_enable(int on) { model_on = on ? 1u : 0u; }
 
 /* the tone section (gate + EQ), its settings per tone: firmware.c */
 static tone_t tone;
@@ -252,12 +254,12 @@ static void on_block(const int32_t *in, int32_t *out)
         gain = gain + UNITY / NAM_FADE_IN < UNITY ? gain + UNITY / NAM_FADE_IN : UNITY;
     }
     if (nam_slow >= 50u) { nam_lost++; out[0] = 0; return; }
-    a2r_run(&a2, uu, xx, 0, ymine, 1);
+    if (model_on) a2r_run(&a2, uu, xx, 0, ymine, 1);
     cab_cyc = 0;
     {   /* the shares added (clamped at full scale), metered: peak since the computer last cleared it, clipped samples */
         uint32_t pm = nam_lv[1];
         for (i = 0; i < A2R_BLOCK; i++) {
-            int64_t sm = (int64_t)ymine[i] + yd[i];
+            int64_t sm = model_on ? (int64_t)ymine[i] + yd[i] : uu[i];
             uint64_t a = (uint64_t)(sm < 0 ? -sm : sm);
             if (a > 0x7FFF0000ull) nam_clip[1]++;
             if (a > pm) pm = a > 0xFFFFFFFFull ? 0xFFFFFFFFu : (uint32_t)a;

@@ -15,7 +15,7 @@
     P(MID,    "Mid",       "Tone", 0, 24, 12, GP5_U_CUSTOM,  GP5_P_PRESET)                                         \
     P(TREBLE, "Treble",    "Tone", 0, 24, 12, GP5_U_CUSTOM,  GP5_P_PRESET)                                         \
     P(IR,     "IR",        "Cab",  0, 12, 0, GP5_U_CUSTOM,   GP5_P_PRESET)                   /* 0 none, 1..12: cab-NN (1.3) */ \
-    P(SLOT,   "Capture",   "Bank", 0, 30, 0, GP5_U_CUSTOM,   GP5_P_PRESET)                   /* 0 built-in, 1..30: tone-NN (1.3.1) */ \
+    P(SLOT,   "Capture",   "Bank", 0, 31, 0, GP5_U_CUSTOM,   GP5_P_PRESET)                   /* 0 built-in, 1..30: tone-NN, 31: none */ \
     P(OUTPUT, "Output",    "Tone", 0, 48, 24, GP5_U_CUSTOM,  GP5_P_PRESET)                   /* -12..+12 dB, 0.5 dB steps (1.4) */ \
     P(INPUT,  "Input",     "Tone", 0, 36, 24, GP5_U_CUSTOM,  GP5_P_DSP | GP5_P_PRESET)        /* -12..+6 dB, 0.5 dB steps, on the DSP (1.4) */ \
     C(BYPASS, "Bypass sound", "Foot", 2, "Guitar|Muted", 0, GP5_P_SAVE)                       /* while bypassed (1.5) */

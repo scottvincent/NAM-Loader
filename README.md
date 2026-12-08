@@ -45,24 +45,33 @@ Updating from an earlier NAM Loader keeps your captures, IRs and settings.
 
 ## Controls
 
-The screen has three pages: **NAM** shows the capture playing, **CAB** shows its IR and **PRESET** the preset loaded.
-Three dots in the header show which page you're on.
+The screen has four pages: **NAM** shows the capture playing, **CAB** shows its IR, **PRESET** shows the preset loaded,
+and **TONE** shows its levels, gate and EQ. The header outlines the current page.
 
-| Control | Does |
-|---|---|
-| **Turn PARA** | Switch between the NAM, CAB and PRESET pages. In a list: move through it |
-| **Push PARA** | On NAM: the 30 capture slots. On CAB: the IRs, with NONE. On PRESET: the 8 presets. In a list: load the highlighted one |
-| **Hold PARA** | The TONE page of the capture playing: input level, gate, bass, mid, treble and output level. In the presets: save the sound into the highlighted one |
-| **Foot switch** | Tap: the next preset |
-| **Hold the foot switch** (0.5 s) | Bypass, with the tuner on the screen; press the foot switch or PARA to end it |
-| **Volume knob** | Output level |
+| Control                          | Does                                                                                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Turn PARA**                    | Switch between PRESET, NAM, CAB and TONE. In a list or tone selection: move through it                                                                     |
+| **Push PARA**                    | Open the NAM, CAB or PRESET list; in a list, load the highlighted item. On TONE, select a row, then push to adjust it and push again to choose another row |
+| **Hold PARA**                    | In the presets list, save the sound into the highlighted slot. On PRESET, open the reset menu; on NAM, CAB or TONE, clear or reset that part               |
+| **Foot switch**                  | Tap: the next preset                                                                                                                                       |
+| **Hold the foot switch** (0.5 s) | Bypass, with the tuner on the screen; press the foot switch or PARA to end it                                                                              |
+| **Volume knob**                  | Output level                                                                                                                                               |
+
+On TONE, select **↩ BACK** to leave row selection and navigate between pages again.
+The NAM list includes the built-in capture, even when no uploaded captures are available.
 
 ### Presets
 
 A preset is a capture with its IR (or none) and its own gate, EQ and levels, so one capture can be in several
 presets with different IRs or settings. There are 8. Save one on the pedal (PRESET page, push PARA, turn to a slot,
 hold PARA) or in Launchpad's Tones page, where you can also rename them. A tap of the foot switch loads the next saved
-preset; `P3*` in the header means the sound has changed since P3 was loaded.
+preset. Changes to the loaded preset are saved automatically after two seconds without changes, or before switching presets.
+Unnamed presets appear as `Preset 1`, `Preset 2`, and so on; names set in Launchpad take precedence.
+
+Each preset slot has a badge and LED color: 1 green, 2 red, 3 yellow, 4 blue, 5 orange, 6 purple, 7 pink and 8 teal.
+Holding PARA on NAM removes NAM processing; holding it on CAB removes the IR; holding it on TONE resets the gate,
+EQ and levels. These changes save immediately to the loaded preset. On PRESET, the reset menu offers ↩ BACK or
+RESET PRESET, which clears the slot and its name. Empty slots are skipped by the foot switch.
 
 While bypassed, the pedal shows its tuner and plays your guitar dry. In Launchpad (Tones, Presets) you can mute it
 instead, to tune quietly.
@@ -89,15 +98,15 @@ demo capture.
 
 ## What's new
 
-| Version | Changes |
-|---|---|
-| 1.5.0 | On OpenGP5 1.1: 8 presets (capture, IR and tone), a tap of the foot switch steps through them; hold it to bypass, with the tuner shown and the guitar dry or muted |
-| 1.4.0 | On OpenGP5 1.0: USB audio (record and play through the pedal); an input and an output level for each capture; IRs as loud as captures without one (Launchpad 0.4.0) |
-| 1.3.1 | Launchpad can switch the capture playing (*Play on the pedal*) |
-| 1.3.0 | 30 captures and 12 IRs, chosen independently; the NAM and CAB pages |
-| 1.2.0 | A noise gate and a 3-band EQ for each capture |
-| 1.1.0 | Cab IRs, 48 kHz, Calibrate and Normalize |
-| 1.0.0 | First release: 12 capture slots |
+| Version | Changes                                                                                                                                                             |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.5.0   | On OpenGP5 1.1: 8 presets (capture, IR and tone), a tap of the foot switch steps through them; hold it to bypass, with the tuner shown and the guitar dry or muted  |
+| 1.4.0   | On OpenGP5 1.0: USB audio (record and play through the pedal); an input and an output level for each capture; IRs as loud as captures without one (Launchpad 0.4.0) |
+| 1.3.1   | Launchpad can switch the capture playing (_Play on the pedal_)                                                                                                      |
+| 1.3.0   | 30 captures and 12 IRs, chosen independently; the NAM and CAB pages                                                                                                 |
+| 1.2.0   | A noise gate and a 3-band EQ for each capture                                                                                                                       |
+| 1.1.0   | Cab IRs, 48 kHz, Calibrate and Normalize                                                                                                                            |
+| 1.0.0   | First release: 12 capture slots                                                                                                                                     |
 
 Captures added before 1.1 don't have Calibrate and Normalize applied: send them again from Launchpad to get them.
 
@@ -128,22 +137,22 @@ NAM's own input recording.
 The model is split across both of the pedal's processors: the DSP runs the first layers, the control processor
 (at 320 MHz) the rest, the output and the cab IR.
 
-| File | What |
-|---|---|
-| `kernel/a2r.c`, `a2r.h` | The A2-Lite network in fixed point with a 32-bit residual stream; builds for the control processor, the DSP and the computer |
-| `kernel/a2r_blob.c`, `a2r_blob.h` | The capture file format: the quantized weights, their scales and the name |
-| `split.h` | Where the model is split, the sizes of the capture and IR banks, and the audio link's words |
-| `pack24.h` | The DSP's results packed as 24-bit block floating point, so they fit the audio link at 48 kHz |
-| `nds32/a2.c` | The control processor's layers, the output and the cab IR; the capture and IR banks, and switching between them |
-| `nds32/firmware.c` | The controls, the screen (NAM and CAB pages, the lists, TONE), and each capture's gate, EQ and IR |
-| `dsp/firmware.h` | The DSP's layers, the bypass and the dry signal |
-| `tone.h` | The noise gate and the 3-band EQ, in fixed point |
-| `cab/cabq.h` | The cab IR: a fixed-point partitioned FFT convolver |
-| `firmware.json`, `params.h` | Who it is (OpenGP5 1.0) and its parameters: cab IR, taps, gate, bass, mid, treble, the IR chosen, the capture playing, output and input level |
-| `default_capture.inc` | The built-in capture (see `CAPTURE-LICENSE.txt`) |
-| `tools/a2r_export.py` | Converts a `.nam` file into a capture file, with Calibrate and Normalize (`--no-calibration`, `--no-level`); needs numpy and soundfile |
-| `tools/make_cab.py` | Converts a `.wav` IR into a cab file (the older float format, which the pedal still plays); needs numpy, soundfile and scipy |
-| `opengp5/` | The platform, a git submodule pinned to a tested release (1.1.0) |
+| File                              | What                                                                                                                                          |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kernel/a2r.c`, `a2r.h`           | The A2-Lite network in fixed point with a 32-bit residual stream; builds for the control processor, the DSP and the computer                  |
+| `kernel/a2r_blob.c`, `a2r_blob.h` | The capture file format: the quantized weights, their scales and the name                                                                     |
+| `split.h`                         | Where the model is split, the sizes of the capture and IR banks, and the audio link's words                                                   |
+| `pack24.h`                        | The DSP's results packed as 24-bit block floating point, so they fit the audio link at 48 kHz                                                 |
+| `nds32/a2.c`                      | The control processor's layers, the output and the cab IR; the capture and IR banks, and switching between them                               |
+| `nds32/firmware.c`                | The controls, the screen (NAM and CAB pages, the lists, TONE), and each capture's gate, EQ and IR                                             |
+| `dsp/firmware.h`                  | The DSP's layers, the bypass and the dry signal                                                                                               |
+| `tone.h`                          | The noise gate and the 3-band EQ, in fixed point                                                                                              |
+| `cab/cabq.h`                      | The cab IR: a fixed-point partitioned FFT convolver                                                                                           |
+| `firmware.json`, `params.h`       | Who it is (OpenGP5 1.0) and its parameters: cab IR, taps, gate, bass, mid, treble, the IR chosen, the capture playing, output and input level |
+| `default_capture.inc`             | The built-in capture (see `CAPTURE-LICENSE.txt`)                                                                                              |
+| `tools/a2r_export.py`             | Converts a `.nam` file into a capture file, with Calibrate and Normalize (`--no-calibration`, `--no-level`); needs numpy and soundfile        |
+| `tools/make_cab.py`               | Converts a `.wav` IR into a cab file (the older float format, which the pedal still plays); needs numpy, soundfile and scipy                  |
+| `opengp5/`                        | The platform, a git submodule pinned to a tested release (1.1.0)                                                                              |
 
 ## Licence
 
