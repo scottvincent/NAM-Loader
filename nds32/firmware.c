@@ -85,7 +85,7 @@ static rgb_t interface_accent(void) { return preset_color(loader_preset_current_
 
 /* ---- controls ---- */
 static unsigned ticks, browsing, browse_until, loading_until, show_empty_until;
-static unsigned volume_until;
+static unsigned volume_until, tuner_sound_until;
 enum ui_mode {
     UI_UNKNOWN = 99,
     UI_PLAY = 0, UI_BYPASS, UI_LOADING, UI_BROWSE, UI_TONE,
@@ -259,6 +259,7 @@ static uint8_t foot_down, foot_held;
 static unsigned no_presets_until;                    /* a tap with no preset saved: "no presets" in the header */
 static void bypass(void)
 {
+    tuner_sound_until = 0;
     gp5_tuner_sound(gp5_param(GP5_P_BYPASS) == 0);
     if (gp5_tuner_show()) return;
     nam_bypass ^= 1u;
@@ -514,6 +515,14 @@ void fw_para_turn(int detents)
     cursor = ((cursor + detents) % list_len() + list_len()) % list_len();
     browse_until = ticks + BROWSE_TICKS;
 }
+void fw_tuner_turn(int detents)
+{
+    if (!detents) return;
+    gp5_param_set(GP5_P_BYPASS, detents > 0 ? 1 : 0);
+    gp5_tuner_sound(gp5_param(GP5_P_BYPASS) == 0);
+    tuner_sound_until = ticks + 100u;
+    if (!tuner_sound_until) tuner_sound_until = 1;
+}
 void fw_tick(void)                                   /* every 10 ms: the clock for this file */
 {
     static unsigned last_knob = 256u;
@@ -710,6 +719,24 @@ static int scroll_off(const gp5_font_t *font, const char *s, unsigned t)
 
 /* input meter (-48 .. 0 dBFS) and the volume; or a progress bar while switching */
 static unsigned meter;                               /* 0..128, falls slowly */
+int fw_tuner_overlay(int force)
+{
+    static int active, shown = -1;
+    int value = gp5_param(GP5_P_BYPASS);
+    const char *label = value ? "MUTED" : "PASS THROUGH";
+    const gp5_font_t *font = &nam_barlow_condensed_32;
+    if (gp5_text_width(font, label) > W - 2 * MARGIN) font = &nam_barlow_condensed_16;
+    if (!tuner_sound_until || (int)(ticks - tuner_sound_until) >= 0) { active = 0; return 0; }
+    if (force || !active || shown != value) {
+        bh = GP5_SCREEN_H;
+        fill(BG);
+        text((W - gp5_text_width(&gp5_font_sans_12, "TUNER SOUND")) / 2, 12, &gp5_font_sans_12, "TUNER SOUND", interface_accent());
+        text((W - gp5_text_width(font, label)) / 2, 55, font, label, INK);
+        gp5_blit(0, 0, W, GP5_SCREEN_H, band);
+    }
+    active = 1; shown = value;
+    return 1;
+}
 static void draw_volume(void)
 {
     char value[5];
@@ -728,6 +755,9 @@ static void draw_volume(void)
     fill(BG);
     text((W - gp5_text_width(&nam_barlow_condensed_32, value)) / 2, 39, &nam_barlow_condensed_32, value, INK);
     gp5_blit(0, NAME_Y, W, NAME_H, band);
+    bh = FOOT_H;
+    fill(BG);
+    gp5_blit(0, FOOT_Y, W, FOOT_H, band);
 }
 static void tone_text(char *b, unsigned k, unsigned v);
 static void draw_adjust_overlay(void)
@@ -889,6 +919,7 @@ int fw_draw(int force)
 {
     static unsigned sh_mode = UI_UNKNOWN, sh_cur = 99, sh_cursor = 99, sh_emp, sh_foot, part, sh_volume = 256u, sh_volume_active = 0, volume_was_active = 0;
     static unsigned names_at = (unsigned)-1;
+    static unsigned name_next, sh_name_choice = 99u;
     static int sh_off = -1;
     static unsigned name_t0;                         /* a new name starts its scrolling from the start */
     static uint32_t sh_tone = 0xFFFFFFFFu, names_key, sh_names;
@@ -921,18 +952,6 @@ int fw_draw(int force)
         }
         return 0;
     }
-    if (mode == UI_ADJUST) {
-        if (sh_mode != UI_ADJUST) { sh_mode = UI_ADJUST; sh_cur = cur; sh_volume = gp5_knob(); sh_volume_active = volume_active; }
-        static uint32_t sh_adjust_key;
-        uint32_t adjust_key;
-        if (reset_adjusting) adjust_key = 0x10000u | preset_color_indices[(unsigned)reset_target];
-        else {
-            uint8_t v[TN]; tone_get(v);
-            adjust_key = 0x20000u | ((uint32_t)edit_row << 8) | v[trow[edit_row - 1u]];
-        }
-        if (force || adjust_key != sh_adjust_key) { sh_adjust_key = adjust_key; draw_adjust_overlay(); return 1; }
-        return 0;
-    }
     if (volume_was_active) {
         volume_was_active = 0;
         bh = NAME_H;
@@ -947,11 +966,25 @@ int fw_draw(int force)
         bf.next = 4u;
         return 1;
     }
+    if (mode == UI_ADJUST) {
+        int entering = sh_mode != UI_ADJUST;
+        if (entering) { sh_mode = UI_ADJUST; sh_cur = cur; sh_volume = gp5_knob(); sh_volume_active = volume_active; }
+        static uint32_t sh_adjust_key;
+        uint32_t adjust_key;
+        if (reset_adjusting) adjust_key = 0x10000u | preset_color_indices[(unsigned)reset_target];
+        else {
+            uint8_t v[TN]; tone_get(v);
+            adjust_key = 0x20000u | ((uint32_t)edit_row << 8) | v[trow[edit_row - 1u]];
+        }
+        if (force || entering || adjust_key != sh_adjust_key) { sh_adjust_key = adjust_key; draw_adjust_overlay(); return 1; }
+        return 0;
+    }
     if (force || mode != sh_mode || cur != sh_cur ||
         (names_key != sh_names && ((mode == UI_BROWSE && blist == 2u) || (mode == UI_PLAY && page == 2u)))) {
         if (cur != sh_cur || mode == UI_LOADING || names_key != sh_names) name_t0 = ticks;
         draw_head(mode); sh_mode = mode; sh_cur = cur; sh_volume = gp5_knob(); sh_volume_active = volume_active; sh_names = names_key;
         sh_off = -1; sh_cursor = 99; sh_tone = 0xFFFFFFFFu;   /* the rest follows on the next passes */
+        sh_name_choice = 99u;
         nf.next = NAME_STRIPS;                       /* (a name frame half sent is started again) */
         bf.next = 4u;                                /* (and a bank frame) */
         return 1;
@@ -960,9 +993,13 @@ int fw_draw(int force)
         draw_head(mode); sh_volume = gp5_knob(); sh_volume_active = volume_active; return 1;
     }
     if (mode == UI_NAME_BANK) {
-        static unsigned name_next, sh_name_choice = 99u;
         if (reset_name_choice != sh_name_choice) { sh_name_choice = reset_name_choice; name_next = 0u; }
         if (name_next < 3u) { draw_preset_name_row((int)name_next + 1); name_next++; return 1; }
+        if (name_next == 3u) {
+            bh = GP5_SCREEN_H - HEAD_H - 3u * ROW_H; fill(BG);
+            gp5_blit(0, HEAD_H + 3u * ROW_H, W, bh, band);
+            name_next++;
+        }
         return 0;
     }
     if (mode == UI_SETTINGS) {

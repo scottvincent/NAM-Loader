@@ -73,8 +73,8 @@ Holding PARA on NAM removes NAM processing; holding it on CAB removes the IR; ho
 EQ and levels. These changes save immediately to the loaded preset. On PRESET, the reset menu offers ↩ BACK or
 CLEAR PRESET, which clears the preset and its name. Empty presets are skipped by the foot switch.
 
-While bypassed, the pedal shows its tuner and plays your guitar dry. In Launchpad (Tones, Presets) you can mute it
-instead, to tune quietly.
+While the tuner is shown, turn PARA right for muted or left for pass through (dry guitar). The choice is remembered and can
+also be changed in Launchpad (Tones, Presets).
 
 While you browse a list, the capture playing keeps playing; after 5 seconds without turning, the list closes. The
 pedal remembers which capture was playing when you power it off.
