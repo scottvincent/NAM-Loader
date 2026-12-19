@@ -37,6 +37,7 @@ unsigned gp5_preset_record_id(unsigned n);
 int gp5_params_store_changed(uint32_t id);
 
 #define EDIT_TICKS 1000u                             /* 10 s untouched: back */
+#define VOLUME_TICKS 100u                            /* 1 s after the last knob change */
 #define SAVE_TICKS 200u                              /* a change is saved into the preset 2 s after the last one */
 #define W GP5_SCREEN_W
 #define HEAD_H 16
@@ -59,7 +60,7 @@ static const rgb_t BG = { 12, 11, 8 }, YELLOW = { 255, 199, 44 }, WHITE = { 255,
 static uint32_t rgb(rgb_t c) { return ((uint32_t)c.r << 16) | ((uint32_t)c.g << 8) | c.b; }
 
 /* ---- controls ---- */
-static unsigned ticks, browsing, browse_until, loading_until, show_empty_until;
+static unsigned ticks, browsing, browse_until, loading_until, show_empty_until, volume_until;
 static int cursor;
 static unsigned save_due, editing, edit_row, adjusting, edit_until;
 static unsigned page;                                /* 0 NAM, 1 CAB, 2 PRESET */
@@ -74,6 +75,7 @@ static int asked = -2;                               /* the slot last asked of a
 #define LV_OUT0 24u
 #define LV_IN0 24u
 static const uint8_t tid[TN] = { GP5_P_GATE, GP5_P_BASS, GP5_P_MID, GP5_P_TREBLE, GP5_P_OUTPUT, GP5_P_INPUT };
+static const uint8_t tmax[TN] = { NAM_GATE_MAX, NAM_EQ_MAX, NAM_EQ_MAX, NAM_EQ_MAX, 48, 36 };
 static const uint8_t trow[TN] = { 5, 0, 1, 2, 3, 4 };   /* the TONE page's rows, in signal order: input .. output */
 static void tone_get(uint8_t v[TN]) { for (unsigned i = 0; i < TN; i++) v[i] = (uint8_t)gp5_param(tid[i]); }
 static void bypass_apply(void);
@@ -90,7 +92,11 @@ static void bypass_apply(void)                       /* the bypass sound's setti
                     (int)gp5_param(GP5_P_BINPUT) - (int)gp5_param(GP5_P_INPUT));
 }
 static void save_soon(void) { save_due = ticks + SAVE_TICKS; if (!save_due) save_due = 1; }
-static void tone_change(unsigned k, unsigned value) { if (gp5_param_set(tid[k], (int32_t)value)) { sound_apply(); save_soon(); } }
+static void tone_change(unsigned k, unsigned value)
+{
+    value = value > tmax[k] ? tmax[k] : value;
+    if (gp5_param_set(tid[k], (int32_t)value)) { sound_apply(); save_soon(); }
+}
 static int slot_want(void) { int s = (int)gp5_param(GP5_P_SLOT) - 1; return nam_slot_ok(s) ? s : -1; }   /* (an empty slot: none, until a capture lands there) */
 static int ir_want(void) { int i = (int)gp5_param(GP5_P_IR) - 1; return nam_ir_ok(i) ? i : -1; }
 static unsigned page_tab(void) { return page == 2u ? 0u : page == 1u ? 2u : 1u; }
@@ -267,10 +273,11 @@ static void half_db(char *t, int steps)
     if (steps) t[n++] = steps < 0 ? '-' : '+';
     if (w >= 10u) t[n++] = (char)('0' + w / 10u);
     t[n++] = (char)('0' + w % 10u);
-    t[n++] = '.'; t[n++] = (a & 1u) ? '5' : '0';
+    t[n++] = '.';
+    t[n++] = (char)('0' + (a & 1u ? 5u : 0u));
     t[n++] = ' '; t[n++] = 'd'; t[n++] = 'B'; t[n] = 0;
 }
-int fw_param_text(unsigned id, int32_t v, char *t)  /* "Off", "-55 dB", "+3 dB", "all", "512 taps" */
+int fw_param_text(unsigned id, int32_t v, char *t)  /* "Off", "-55 dB", "+3.0 dB", "all", "512 taps" */
 {
     unsigned n = 0, a;
     int d;
@@ -376,8 +383,15 @@ void fw_para_turn(int detents)
 void fw_tick(void)                                   /* every 10 ms: the clock for this file */
 {
     static int seen_preset = -2;
+    static unsigned seen_knob, last_knob;
     int got, s;
     ticks++;
+    if (!seen_knob) { seen_knob = 1u; last_knob = gp5_knob(); }
+    else if (gp5_knob() != last_knob) {
+        last_knob = gp5_knob();
+        volume_until = ticks + VOLUME_TICKS;
+        if (!volume_until) volume_until = 1u;
+    }
     if (foot_down && !foot_held && ticks - foot_t0 >= BYPASS_HOLD_TICKS) { foot_held = 1; bypass(); }
     if (gp5_tuner_shown()) bypass_sound();          /* (BYPASS changed from the computer meanwhile) */
     else nam_bypass_sound(0);                       /* the tuner closed (or never opened): the preset */
@@ -405,7 +419,7 @@ void fw_tick(void)                                   /* every 10 ms: the clock f
 }
 
 /* ---- drawing ---- */
-static uint16_t band[W * NAME_H];
+static uint16_t band[W * GP5_SCREEN_H];
 static unsigned bh;                                  /* rows of the band in use */
 
 static void fill(rgb_t c) { unsigned i; uint16_t p = gp5_color(rgb(c)); for (i = 0; i < W * bh; i++) band[i] = p; }
@@ -609,9 +623,25 @@ static void tone_text(char *b, unsigned k, unsigned v)   /* "OFF", "-55 dB", "+3
     if (a >= 10) b[n++] = (char)('0' + a / 10);
     b[n++] = (char)('0' + a % 10); b[n++] = ' '; b[n++] = 'd'; b[n++] = 'B'; b[n] = 0;
 }
-static unsigned tone_top(void)                       /* the first item shown: 0 BACK (editing only), 1..TN settings */
+static unsigned tone_top(void) { return edit_row < 4u ? 0u : edit_row - 3u; }   /* the first row shown (4 fit) */
+static void draw_volume_overlay(void)
 {
-    return !editing ? 1u : edit_row > 2u ? edit_row - 2u : 0u;
+    char val[8];
+    unsigned pct = (gp5_knob() * 100u + 127u) / 255u;
+    unsigned n = 0u;
+
+    if (pct >= 100u) val[n++] = '1', val[n++] = '0', val[n++] = '0';
+    else {
+        if (pct >= 10u) val[n++] = (char)('0' + pct / 10u);
+        val[n++] = (char)('0' + pct % 10u);
+    }
+    val[n++] = '%'; val[n] = 0;
+
+    bh = GP5_SCREEN_H;
+    fill(BG);
+    text((W - gp5_text_width(&gp5_font_sans_12, "VOLUME")) / 2, 12, &gp5_font_sans_12, "VOLUME", YELLOW);
+    text((W - gp5_text_width(&gp5_font_sans_32, val)) / 2, 58, &gp5_font_sans_32, val, INK);
+    gp5_blit(0, 0, W, GP5_SCREEN_H, band);
 }
 static void tone_round_box(int x, int y, int w, int h, rgb_t color)
 {
@@ -813,7 +843,7 @@ static void draw_tone_row(unsigned strip, const uint8_t v[TN])
 
 int fw_draw(int force)
 {
-    static unsigned sh_mode = 99, sh_cur = 99, sh_cursor = 99, sh_emp, sh_foot, part, sh_on = 999;
+    static unsigned sh_mode = 99, sh_cur = 99, sh_cursor = 99, sh_emp, sh_foot, part, sh_on = 999, sh_volume = 256u;
     static int sh_off = -1;
     static unsigned name_t0;                         /* a new name starts its scrolling from the start */
     static uint32_t sh_tone = 0xFFFFFFFFu;
@@ -823,7 +853,8 @@ int fw_draw(int force)
         if (!blist && cursor > 0 && !nam_slot_ok(cursor - 1)) cursor = nam_current() + 1;
     }
     unsigned noted = (int)(ticks - note_until) < 0, on = noted << 8, k;
-    unsigned mode = editing ? 4u : browsing ? 3u : noted ? 5u : active_tab == 3u ? 4u
+    unsigned volume_active = volume_until && (int)(ticks - volume_until) < 0;
+    unsigned mode = volume_active ? 8u : editing ? 4u : browsing ? 3u : noted ? 5u : active_tab == 3u ? 4u
                   : (nam_busy() || (int)(ticks - loading_until) < 0) ? 2u : nam_bypass ? 1u
                   : nav_focus && (active_tab == 1u || active_tab == 2u) ? 6u : 0u;
     unsigned cur = (unsigned)(nam_current() + 1) | (unsigned)(nam_ir_current() + 1) << 8 | page << 16 | blist << 18
@@ -831,6 +862,14 @@ int fw_draw(int force)
                  | active_tab << 25 | nav_focus << 27,
              emp = (int)(ticks - show_empty_until) < 0;
     for (k = 0; k < NP; k++) on |= (unsigned)pin[k].on << k;   /* (and a note in the header) */
+    if (mode == 8u) {
+        if (force || mode != sh_mode || gp5_knob() != sh_volume) {
+            sh_mode = mode; sh_cur = cur; sh_on = on; sh_volume = gp5_knob();
+            draw_volume_overlay();
+            return 1;
+        }
+        return 0;
+    }
     if (force || mode != sh_mode || cur != sh_cur || on != sh_on) {
         if (cur != sh_cur || mode == 2) name_t0 = ticks;
         draw_head(mode == 3u && noted ? 5u : mode); sh_mode = mode; sh_cur = cur; sh_on = on;
